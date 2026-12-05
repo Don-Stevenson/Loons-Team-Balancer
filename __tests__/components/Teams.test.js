@@ -971,6 +971,31 @@ describe('Teams Component', () => {
       expect(teamContainers[1]).toHaveClass('bg-gray-200')
     })
 
+    it('marks black and white teams so they print with different borders', () => {
+      const balancedTeams = [
+        createTeamWithStats([mockPlayer1]),
+        createTeamWithStats([mockPlayer2]),
+        createTeamWithStats([mockPlayer3]),
+      ]
+
+      const { container } = render(
+        <Teams
+          balancedTeams={balancedTeams}
+          setBalancedTeams={jest.fn()}
+          totalPlayers={3}
+          selectedGameInfo={null}
+        />
+      )
+
+      const teamContainers = container.querySelectorAll('[data-team-drop-zone]')
+
+      // Default colours for 3 teams: red, black and white
+      expect(teamContainers[0]).not.toHaveClass('team-black')
+      expect(teamContainers[0]).not.toHaveClass('team-white')
+      expect(teamContainers[1]).toHaveClass('team-black')
+      expect(teamContainers[2]).toHaveClass('team-white')
+    })
+
     it('passes custom colour props to TeamHeader component', () => {
       const balancedTeams = [createTeamWithStats([mockPlayer1])]
 

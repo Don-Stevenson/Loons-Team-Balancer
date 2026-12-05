@@ -39,3 +39,38 @@ body {
   border-color: #3b82f6 !important;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3) !important;
 }
+
+/*
+ * Print: black and white teams.
+ * On paper both come out as a dark border on a white page, so tell them apart
+ * by shape instead of colour (works on black-and-white printers too):
+ *   black team = heavy solid border, solid heading
+ *   white team = double "outline" border, outlined (hollow) heading
+ * The team-black / team-white classes come from the team colour classes in
+ * Teams.js and parseCustomColours.js.
+ */
+@media print {
+  .team-black {
+    border: 6px solid #000;
+  }
+
+  .team-white {
+    border: 6px double #000;
+  }
+
+  .team-white h3 {
+    color: #fff;
+    -webkit-text-stroke: 2.4px #000;
+    /* Draw the stroke under the fill: only the outer edge shows, and
+       overlapping letter shapes don't leave lines inside the letters */
+    paint-order: stroke fill;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    /* Capitals keep their shape with a bold outline at this size; lowercase
+       letters like "e" and "a" close up */
+    text-transform: uppercase;
+    /* Stop Chrome darkening the white fill when "Background graphics" is off */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

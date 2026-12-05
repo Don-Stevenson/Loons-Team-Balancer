@@ -14,8 +14,8 @@ export const parseCustomColours = (input) => {
     purple: 'border-purple-400 bg-purple-200 print:bg-white',
     orange: 'border-orange-500 bg-orange-200 print:bg-white',
     pink: 'border-pink-300 bg-pink-100 print:bg-white',
-    black: 'border-gray-800 bg-gray-200 print:bg-white',
-    white: 'border-gray-500 bg-white print:bg-white',
+    black: 'team-black border-gray-800 bg-gray-200 print:bg-white',
+    white: 'team-white border-gray-500 bg-white print:bg-white',
   }
 
   return colourNames.map((name) => colourMap[name] || null).filter(Boolean)

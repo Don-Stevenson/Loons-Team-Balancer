@@ -405,13 +405,14 @@ const Teams = ({
     if (isThreeColorSystem) {
       const colourIndex = index % 3
       if (colourIndex === 0) return 'border-loonsRed bg-red-200 print:bg-white'
-      if (colourIndex === 1) return 'border-gray-800 bg-gray-200 print:bg-white'
-      return 'border-gray-500 bg-white print:bg-white'
+      if (colourIndex === 1)
+        return 'team-black border-gray-800 bg-gray-200 print:bg-white'
+      return 'team-white border-gray-500 bg-white print:bg-white'
     }
 
     return index % 2 === 0
       ? 'border-loonsRed bg-red-200 print:bg-white'
-      : 'border-gray-800 bg-gray-200 print:bg-white'
+      : 'team-black border-gray-800 bg-gray-200 print:bg-white'
   }
 
   const hasLargeTeams = balancedTeams.some((team) => team.players.length > 12)
