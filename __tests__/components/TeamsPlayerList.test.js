@@ -609,4 +609,43 @@ describe('TeamsPlayerList Component', () => {
       expect(listItems).toHaveLength(3)
     })
   })
+
+  describe('Uniform Team Box Size', () => {
+    it('pads a smaller team with hidden spacer rows up to minRows', () => {
+      const { container } = render(
+        <TeamsPlayerList
+          team={{ players: [mockPlayer1, mockPlayer2, mockPlayer3] }}
+          teamIndex={0}
+          minRows={5}
+          hoveredPlayer={null}
+          {...mockHandlers}
+        />
+      )
+
+      const spacers = container.querySelectorAll('[data-spacer-row]')
+      expect(spacers).toHaveLength(2)
+      spacers.forEach((spacer) => {
+        expect(spacer).toHaveAttribute('aria-hidden', 'true')
+        expect(spacer).toHaveClass('invisible')
+        expect(spacer).not.toHaveAttribute('draggable')
+      })
+
+      // Spacer rows are hidden from assistive tech: only players are listed
+      expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    })
+
+    it('adds no spacer rows when the team is the largest', () => {
+      const { container } = render(
+        <TeamsPlayerList
+          team={{ players: [mockPlayer1, mockPlayer2, mockPlayer3] }}
+          teamIndex={0}
+          minRows={3}
+          hoveredPlayer={null}
+          {...mockHandlers}
+        />
+      )
+
+      expect(container.querySelectorAll('[data-spacer-row]')).toHaveLength(0)
+    })
+  })
 })

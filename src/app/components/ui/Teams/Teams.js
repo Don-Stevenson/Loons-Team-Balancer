@@ -3,7 +3,7 @@ import { calculateTeamStats } from '../../../utils/calculatePlayerAndTeamStats'
 import TeamHeader from './TeamsHeader'
 import TeamStats from './TeamsStats'
 import TeamsPlayerList from './TeamsPlayerList'
-import GameMeetDate from '../GamesSelector/GameMeetDate'
+import GameMeetDate, { todaysDate } from '../GamesSelector/GameMeetDate'
 import { getTeamName } from '../../../utils/getTeamName'
 import { parseCustomColours } from '../../../utils/parseCustomColours'
 import CustomizeTeamColours from './CustomizeTeamColours'
@@ -416,9 +416,15 @@ const Teams = ({
       : 'team-black border-gray-800 bg-gray-200 print:bg-white [--team-colour:theme(colors.black)]'
   }
 
-  const hasLargeTeams = balancedTeams.some((team) => team.players.length > 12)
+  // Every team box is sized for the largest team, so all boxes match.
+  const largestTeamSize = Math.max(
+    0,
+    ...balancedTeams.map((team) => team.players.length)
+  )
 
-  const teamsPerPage = hasLargeTeams ? 2 : 4
+  // Printing: 4 boxes (2 rows) fit on a page for teams of up to 12 players;
+  // bigger teams print 2 to a page.
+  const teamsPerPage = largestTeamSize > 12 ? 2 : 4
 
   const totalPages = Math.ceil(balancedTeams.length / teamsPerPage)
 
@@ -432,19 +438,20 @@ const Teams = ({
   return (
     <>
       {/* Game name for print - only visible when printing */}
-      {selectedGameInfo && (
+      {selectedGameInfo ? (
         <div className="mb-6 text-center print:block">
           <h2 className="text-2xl font-bold text-black">
-            {selectedGameInfo?.title ? (
-              selectedGameInfo.title
-            ) : (
-              <div className="text-lg text-red-500 print:hidden">
-                No game selected{' '}
-              </div>
-            )}
+            {selectedGameInfo?.title ? selectedGameInfo.title : ''}
+          </h2>
+        </div>
+      ) : (
+        <div className="mb-6 text-center print:block">
+          <h2 className="text-2xl font-bold text-black">
+            {`Teams - ${todaysDate}`}
           </h2>
         </div>
       )}
+
       <div className="mb-6 text-center print:block">
         <GameMeetDate
           meetdate={overrideDate ?? selectedGameInfo?.meetdate ?? new Date()}
@@ -461,10 +468,17 @@ const Teams = ({
       <div className="mb-4 flex flex-wrap justify-center text-center text-xl sm:text-start print:hidden">
         Total Number of People Playing: {totalPlayers}
       </div>
+      {/*
+        Printing: each group is one page. On paper the group and its cards are
+        plain blocks, not grid/flex: Safari ignores page breaks inside flex
+        and grid layouts and slices cards across pages. Cards sit two per row
+        as inline-blocks, which no browser splits, so a row that doesn't fit
+        moves to the next page whole instead of leaving a near-blank page.
+      */}
       {teamGroups.map((group, pageIndex) => (
         <div
           key={pageIndex}
-          className={`mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 md:grid-cols-2 print:m-0 print:max-w-none print:grid-cols-2 print:gap-1 print:px-0 print:py-0 ${
+          className={`mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 md:grid-cols-2 print:m-0 print:block print:max-w-none print:px-0 print:py-0 ${
             pageIndex > 0 ? 'print:break-before-page' : ''
           }`}
         >
@@ -476,7 +490,7 @@ const Teams = ({
                 key={actualIndex}
                 data-team-drop-zone="true"
                 data-team-index={actualIndex}
-                className={`print:border-1 flex max-w-[600px] flex-col rounded border-4 p-2 print:w-full print:p-1 print:text-sm ${getTeamColourClasses(
+                className={`print:border-1 flex max-w-[600px] flex-col rounded border-4 p-2 print:mb-1 print:inline-block print:w-[calc(50%-2px)] print:break-inside-avoid print:p-1 print:align-top print:text-sm print:odd:mr-1 ${getTeamColourClasses(
                   actualIndex,
                   balancedTeams.length
                 )}`}
@@ -508,6 +522,7 @@ const Teams = ({
                 <TeamsPlayerList
                   team={team}
                   teamIndex={actualIndex}
+                  minRows={largestTeamSize}
                   handleDragStart={handleDragStart}
                   handleDragEnd={handleDragEnd}
                   handleTouchStart={handleTouchStart}

@@ -797,10 +797,38 @@ describe('Teams Component', () => {
         />
       )
 
-      // Verify print classes are present on the grid container
+      // Printed pages are plain blocks (Safari ignores page breaks in grid/flex)
       const gridContainer = container.querySelector('.grid')
-      expect(gridContainer).toHaveClass('print:grid-cols-2')
-      expect(gridContainer).toHaveClass('print:gap-1')
+      expect(gridContainer).toHaveClass('print:block')
+
+      // Printed cards sit two per row and are never split across pages
+      const card = container.querySelector('[data-team-drop-zone]')
+      expect(card).toHaveClass('print:inline-block')
+      expect(card).toHaveClass('print:w-[calc(50%-2px)]')
+      expect(card).toHaveClass('print:break-inside-avoid')
+    })
+
+    it('starts each later group of teams on a new printed page', () => {
+      const balancedTeams = Array.from({ length: 6 }, (_, i) =>
+        createTeamWithStats([{ ...mockPlayer1, _id: `p${i}` }])
+      )
+
+      const { container } = render(
+        <Teams
+          balancedTeams={balancedTeams}
+          setBalancedTeams={jest.fn()}
+          totalPlayers={6}
+          selectedGameInfo={null}
+        />
+      )
+
+      // 6 small teams print 4 on page 1 and 2 on page 2
+      const pages = container.querySelectorAll('.grid')
+      expect(pages).toHaveLength(2)
+      expect(pages[0]).not.toHaveClass('print:break-before-page')
+      expect(pages[1]).toHaveClass('print:break-before-page')
+      expect(pages[0].querySelectorAll('[data-team-drop-zone]')).toHaveLength(4)
+      expect(pages[1].querySelectorAll('[data-team-drop-zone]')).toHaveLength(2)
     })
   })
 

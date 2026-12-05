@@ -49,7 +49,8 @@ export default function ClientLayout({ children }) {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <div className="flex min-h-screen flex-col">
+        {/* print:block: Safari ignores page breaks inside flex containers */}
+        <div className="flex min-h-screen flex-col print:block print:min-h-0">
           {showNavBar && <NavBar />}
           <main className="flex-grow">{children}</main>
           <Footer />

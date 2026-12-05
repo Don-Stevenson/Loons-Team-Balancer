@@ -315,6 +315,26 @@ describe('CreateTeams Component', () => {
     expect(screen.queryByTestId('player-list')).not.toBeInTheDocument()
   })
 
+  it('prints a message instead of a blank page when there are no teams', async () => {
+    usePlayers.mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+
+    await act(async () => {
+      render(<CreateTeams />)
+    })
+
+    // Hidden on screen, shown only when printing
+    const message = screen.getByText(
+      'No teams to print yet. Create teams, then print.'
+    )
+    expect(message).toHaveClass('hidden')
+    expect(message).toHaveClass('print:block')
+  })
+
   it('loads and displays players after initial load', async () => {
     await act(async () => {
       render(<CreateTeams />)
