@@ -994,6 +994,17 @@ describe('Teams Component', () => {
       expect(teamContainers[0]).not.toHaveClass('team-white')
       expect(teamContainers[1]).toHaveClass('team-black')
       expect(teamContainers[2]).toHaveClass('team-white')
+
+      // Each team sets the colour its heading text is filled with
+      expect(teamContainers[0]).toHaveClass(
+        '[--team-colour:theme(colors.loonsRed)]'
+      )
+      expect(teamContainers[1]).toHaveClass(
+        '[--team-colour:theme(colors.black)]'
+      )
+      expect(teamContainers[2]).toHaveClass(
+        '[--team-colour:theme(colors.white)]'
+      )
     })
 
     it('passes custom colour props to TeamHeader component', () => {
