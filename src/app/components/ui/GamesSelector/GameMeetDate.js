@@ -64,7 +64,7 @@ export default function GameMeetDate({ meetdate, onDateChange }) {
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-center gap-2">
+      <div className="flex flex-col items-center justify-center gap-2 sm:flex-row">
         <p className="mt-1 text-lg text-gray-700">{getMeetDate(meetdate)}</p>
         {onDateChange && (
           <input

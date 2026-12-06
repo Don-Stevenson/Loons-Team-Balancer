@@ -8,7 +8,12 @@ import { getTeamName } from '../../../utils/getTeamName'
 import { parseCustomColours } from '../../../utils/parseCustomColours'
 import CustomizeTeamColours from './CustomizeTeamColours'
 import { useTouchDrag, useCoarsePointer } from '../../../hooks/useTouchDrag'
-import { printTeams, isPrintShortcut } from '../../../utils/printTeams'
+import {
+  printTeams,
+  isPrintShortcut,
+  getPrintFileName,
+  setTitleUntilPrinted,
+} from '../../../utils/printTeams'
 import { Button } from '../Button/Button'
 
 // Custom hook for drag and drop. A mouse uses the browser's built-in HTML5
@@ -123,10 +128,13 @@ const Teams = ({
 
   // Print the teams as they are on screen right now, from a page of their
   // own (see printTeams). If that fails, print the app page as before.
+  // Either way a saved PDF is named after the selected game and today's date.
   const handlePrint = () => {
     if (!printAreaRef.current) return
-    printTeams(printAreaRef.current).catch((printError) => {
+    const title = getPrintFileName(selectedGameInfo?.title)
+    printTeams(printAreaRef.current, { title }).catch((printError) => {
       console.error('Printing the teams page failed:', printError)
+      setTitleUntilPrinted(title)
       window.print()
     })
   }

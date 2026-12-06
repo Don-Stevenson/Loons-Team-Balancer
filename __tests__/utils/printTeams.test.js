@@ -1,8 +1,10 @@
 import {
   PRINT_FRAME_ID,
+  getPrintFileName,
   getPrintableHtml,
   isPrintShortcut,
   printTeams,
+  restorePageTitle,
 } from '../../src/app/utils/printTeams'
 
 // A cut-down copy of what Teams renders: things that print, and things that
@@ -29,6 +31,7 @@ const buildTeamsArea = () => {
 }
 
 afterEach(() => {
+  restorePageTitle()
   document.body.innerHTML = ''
   document.head.innerHTML = ''
   document.title = ''
@@ -78,9 +81,9 @@ describe('getPrintableHtml', () => {
 describe('printTeams', () => {
   // Start printing, stub the hidden page's print() before it runs, then let
   // the stylesheet wait run out
-  const startPrint = async (source) => {
+  const startPrint = async (source, options) => {
     jest.useFakeTimers()
-    const printing = printTeams(source)
+    const printing = printTeams(source, options)
     const frame = document.getElementById(PRINT_FRAME_ID)
     const print = jest.fn()
     frame.contentWindow.print = print
@@ -124,6 +127,60 @@ describe('printTeams', () => {
     expect(frame.contentDocument.head.querySelector('script')).toBeNull()
   })
 
+  it('titles the print page with the given title', async () => {
+    document.title = 'Team Generator'
+
+    const { frame } = await startPrint(buildTeamsArea(), {
+      title: 'Sunday Pickup - 2026-12-06',
+    })
+
+    expect(frame.contentDocument.title).toBe('Sunday Pickup - 2026-12-06')
+  })
+
+  it("gives the tab the title until printing is done, so Chrome's PDF is named after it", async () => {
+    document.title = 'Team Generator'
+
+    const { frame, print } = await startPrint(buildTeamsArea(), {
+      title: 'Sunday Pickup - 2026-12-06',
+    })
+
+    expect(print).toHaveBeenCalledTimes(1)
+    expect(document.title).toBe('Sunday Pickup - 2026-12-06')
+
+    frame.contentWindow.dispatchEvent(new Event('afterprint'))
+
+    expect(document.title).toBe('Team Generator')
+  })
+
+  it("gives the tab its title back if the last print's afterprint never came", async () => {
+    document.title = 'Team Generator'
+    const area = buildTeamsArea()
+
+    await startPrint(area, { title: 'First - 2026-12-06' })
+    const { frame } = await startPrint(area, { title: 'Second - 2026-12-06' })
+    expect(document.title).toBe('Second - 2026-12-06')
+
+    frame.contentWindow.dispatchEvent(new Event('afterprint'))
+
+    expect(document.title).toBe('Team Generator')
+  })
+
+  it('gives the tab its title back if printing throws', async () => {
+    document.title = 'Team Generator'
+    jest.useFakeTimers()
+    const printing = printTeams(buildTeamsArea(), { title: 'Sunday Pickup' })
+    const frame = document.getElementById(PRINT_FRAME_ID)
+    frame.contentWindow.focus = jest.fn()
+    frame.contentWindow.print = () => {
+      throw new Error('no printer')
+    }
+    const failed = expect(printing).rejects.toThrow('no printer')
+    await jest.advanceTimersByTimeAsync(3000)
+    await failed
+
+    expect(document.title).toBe('Team Generator')
+  })
+
   it('keeps the hidden page out of sight but laid out', async () => {
     const { frame } = await startPrint(buildTeamsArea())
 
@@ -142,6 +199,40 @@ describe('printTeams', () => {
     expect(document.querySelectorAll(`#${PRINT_FRAME_ID}`)).toHaveLength(1)
     expect(first.isConnected).toBe(false)
     expect(second.isConnected).toBe(true)
+  })
+})
+
+describe('getPrintFileName', () => {
+  const today = new Date(2026, 11, 6, 15, 30)
+
+  it('is the selected game and the date', () => {
+    expect(getPrintFileName('Winter Saturday Strollers', today)).toBe(
+      'Winter Saturday Strollers - 2026-12-06'
+    )
+  })
+
+  it('is "Teams" and the date when no game is selected', () => {
+    expect(getPrintFileName(undefined, today)).toBe('Teams - 2026-12-06')
+    expect(getPrintFileName(null, today)).toBe('Teams - 2026-12-06')
+    expect(getPrintFileName('   ', today)).toBe('Teams - 2026-12-06')
+  })
+
+  it('pads single digit months and days', () => {
+    expect(getPrintFileName('Pickup', new Date(2027, 0, 3))).toBe(
+      'Pickup - 2027-01-03'
+    )
+  })
+
+  it('swaps out characters a file name cannot hold', () => {
+    expect(getPrintFileName('Fall 10/11: "Rec" League', today)).toBe(
+      'Fall 10-11- -Rec- League - 2026-12-06'
+    )
+  })
+
+  it("defaults to today's date", () => {
+    jest.useFakeTimers({ now: today })
+
+    expect(getPrintFileName('Pickup')).toBe('Pickup - 2026-12-06')
   })
 })
 

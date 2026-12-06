@@ -874,6 +874,37 @@ describe('Teams Component', () => {
       expect(printed.querySelectorAll('[data-team-drop-zone]')).toHaveLength(2)
     })
 
+    it('names the saved PDF after the selected game and today', () => {
+      jest.useFakeTimers({ now: new Date(2026, 11, 6, 15, 30) })
+      renderTeams()
+
+      fireEvent.click(screen.getByTestId('print-teams-button'))
+      jest.useRealTimers()
+
+      expect(printTeams.mock.calls[0][1]).toEqual({
+        title: 'Test Game - 2026-12-06',
+      })
+    })
+
+    it('names the saved PDF "Teams" when no game is selected', () => {
+      jest.useFakeTimers({ now: new Date(2026, 11, 6, 15, 30) })
+      render(
+        <Teams
+          balancedTeams={[createTeamWithStats([mockPlayer1])]}
+          setBalancedTeams={jest.fn()}
+          totalPlayers={1}
+          selectedGameInfo={null}
+        />
+      )
+
+      fireEvent.click(screen.getByTestId('print-teams-button'))
+      jest.useRealTimers()
+
+      expect(printTeams.mock.calls[0][1]).toEqual({
+        title: 'Teams - 2026-12-06',
+      })
+    })
+
     it('hides the Print Teams button on paper', () => {
       renderTeams()
 
@@ -886,6 +917,7 @@ describe('Teams Component', () => {
       ['Cmd+P', { metaKey: true }],
       ['Ctrl+P', { ctrlKey: true }],
     ])('prints the same way on %s', (_, modifier) => {
+      jest.useFakeTimers({ now: new Date(2026, 11, 6, 15, 30) })
       renderTeams()
 
       const event = new KeyboardEvent('keydown', {
@@ -894,12 +926,16 @@ describe('Teams Component', () => {
         ...modifier,
       })
       window.dispatchEvent(event)
+      jest.useRealTimers()
 
       expect(event.defaultPrevented).toBe(true)
       expect(printTeams).toHaveBeenCalledTimes(1)
       expect(
         printTeams.mock.calls[0][0].querySelectorAll('[data-team-drop-zone]')
       ).toHaveLength(2)
+      expect(printTeams.mock.calls[0][1]).toEqual({
+        title: 'Test Game - 2026-12-06',
+      })
     })
 
     it('leaves other keys alone', () => {
@@ -933,9 +969,19 @@ describe('Teams Component', () => {
       printTeams.mockImplementation(() => Promise.reject(new Error('boom')))
       renderTeams()
 
+      document.title = 'Team Generator'
+      let titleWhilePrinting
+      printSpy.mockImplementation(() => {
+        titleWhilePrinting = document.title
+      })
       fireEvent.click(screen.getByTestId('print-teams-button'))
 
       await waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1))
+      // Named the same way as the print page, and the tab gets its own
+      // title back once printing is done
+      expect(titleWhilePrinting).toMatch(/^Test Game - \d{4}-\d{2}-\d{2}$/)
+      window.dispatchEvent(new Event('afterprint'))
+      expect(document.title).toBe('Team Generator')
       printSpy.mockRestore()
       errorSpy.mockRestore()
     })
