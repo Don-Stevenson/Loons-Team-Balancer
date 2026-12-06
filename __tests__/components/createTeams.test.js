@@ -335,6 +335,23 @@ describe('CreateTeams Component', () => {
     expect(message).toHaveClass('print:block')
   })
 
+  it('hides the team generator block when printing so it leaves no gap', async () => {
+    usePlayers.mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+
+    await act(async () => {
+      render(<CreateTeams />)
+    })
+
+    // Its margins would otherwise push the printed teams down the page
+    const generator = screen.getByLabelText('Number of Teams').closest('.mt-10')
+    expect(generator).toHaveClass('print:hidden')
+  })
+
   it('loads and displays players after initial load', async () => {
     await act(async () => {
       render(<CreateTeams />)

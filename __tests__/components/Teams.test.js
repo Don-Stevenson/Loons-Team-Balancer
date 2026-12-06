@@ -801,6 +801,12 @@ describe('Teams Component', () => {
       const gridContainer = container.querySelector('.grid')
       expect(gridContainer).toHaveClass('print:block')
 
+      // A page's rows of cards may split between pages. With the default
+      // orphans/widows of 2 a two-row page can't split, so it jumps to the
+      // next page whole and the first page prints with only the title
+      expect(gridContainer).toHaveClass('print:[orphans:1]')
+      expect(gridContainer).toHaveClass('print:[widows:1]')
+
       // Printed cards sit two per row and are never split across pages
       const card = container.querySelector('[data-team-drop-zone]')
       expect(card).toHaveClass('print:inline-block')
