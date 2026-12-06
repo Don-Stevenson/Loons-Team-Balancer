@@ -382,8 +382,10 @@ export default function CreateTeams() {
     setOpenPlayerList(!openPlayerList)
   }
 
+  // print:block on the flex wrappers: Safari ignores the page breaks between
+  // printed team pages when they sit inside a flex container
   return (
-    <div className="mx-6 flex flex-col">
+    <div className="mx-6 flex flex-col print:block">
       <h2 className="mb-4 mt-6 text-3xl font-semibold text-loonsDarkBrown md:justify-center print:hidden">
         Create Teams
       </h2>
@@ -398,7 +400,7 @@ export default function CreateTeams() {
         onGameSelect={handleGameSelect}
         normalizeName={normalizeName}
       />
-      <div className="mb-4 flex flex-col gap-4 rounded pb-8 pt-6 print:mb-0 print:px-0 print:pb-0 print:pt-0">
+      <div className="mb-4 flex flex-col gap-4 rounded pb-8 pt-6 print:mb-0 print:block print:px-0 print:pb-0 print:pt-0">
         {error && (
           <p className="mt-2 text-center text-sm text-red-500">{error}</p>
         )}
@@ -421,7 +423,7 @@ export default function CreateTeams() {
           onNumTeamsChange={setNumTeams}
           onBalanceTeams={handleBalanceTeams}
         />
-        {balancedTeams && (
+        {balancedTeams ? (
           <Teams
             players={players}
             balancedTeams={balancedTeams}
@@ -429,6 +431,12 @@ export default function CreateTeams() {
             totalPlayers={totalPlayers}
             selectedGameInfo={selectedGameInfo}
           />
+        ) : (
+          // Everything else on this page is hidden in print, so without this
+          // a printout with no teams would come out completely blank
+          <p className="hidden text-center text-xl print:block">
+            No teams to print yet. Create teams, then print.
+          </p>
         )}
       </div>
     </div>

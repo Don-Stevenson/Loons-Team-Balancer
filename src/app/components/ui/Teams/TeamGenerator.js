@@ -8,7 +8,9 @@ export default function TeamGenerator({
   onBalanceTeams,
 }) {
   return (
-    <div className="mt-10 flex flex-col items-center">
+    // Nothing here prints, so hide the whole block: its margins would
+    // otherwise leave an empty gap at the top of the printed page
+    <div className="mt-10 flex flex-col items-center print:hidden">
       <div className="mb-4 flex flex-col items-center">
         <label
           className="mb-2 block text-sm font-bold text-gray-700 print:hidden"

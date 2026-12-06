@@ -63,8 +63,6 @@ describe('TeamsPlayerList Component', () => {
     handleDragStart: jest.fn(),
     handleDragEnd: jest.fn(),
     handleTouchStart: jest.fn(),
-    handleTouchMove: jest.fn(),
-    handleTouchEnd: jest.fn(),
     handleMouseEnter: jest.fn(),
     handleMouseLeave: jest.fn(),
   }
@@ -140,6 +138,24 @@ describe('TeamsPlayerList Component', () => {
       })
     })
 
+    it('does not offer native drag when nativeDragEnabled is false (touch screens)', () => {
+      render(
+        <TeamsPlayerList
+          team={mockTeam}
+          teamIndex={0}
+          hoveredPlayer={null}
+          nativeDragEnabled={false}
+          {...mockHandlers}
+        />
+      )
+
+      const playerItems = screen.getAllByRole('listitem')
+      expect(playerItems).toHaveLength(3)
+      playerItems.forEach((item) => {
+        expect(item).toHaveAttribute('draggable', 'false')
+      })
+    })
+
     it('calls handleDragStart with correct parameters on drag start', () => {
       render(
         <TeamsPlayerList
@@ -203,48 +219,6 @@ describe('TeamsPlayerList Component', () => {
         0,
         0,
         '2' // Alice Smith's ID
-      )
-    })
-
-    it('calls handleTouchMove on touch move', () => {
-      render(
-        <TeamsPlayerList
-          team={mockTeam}
-          teamIndex={0}
-          hoveredPlayer={null}
-          {...mockHandlers}
-        />
-      )
-
-      const firstPlayer = screen.getByText('Alice Smith')
-
-      fireEvent.touchMove(firstPlayer, {
-        touches: [{ clientX: 150, clientY: 150 }],
-      })
-
-      expect(mockHandlers.handleTouchMove).toHaveBeenCalledWith(
-        expect.any(Object),
-        0
-      )
-    })
-
-    it('calls handleTouchEnd on touch end', () => {
-      render(
-        <TeamsPlayerList
-          team={mockTeam}
-          teamIndex={0}
-          hoveredPlayer={null}
-          {...mockHandlers}
-        />
-      )
-
-      const firstPlayer = screen.getByText('Alice Smith')
-
-      fireEvent.touchEnd(firstPlayer)
-
-      expect(mockHandlers.handleTouchEnd).toHaveBeenCalledWith(
-        expect.any(Object),
-        0
       )
     })
 
@@ -551,7 +525,7 @@ describe('TeamsPlayerList Component', () => {
       expect(screen.getByText('Bob Johnson')).toBeInTheDocument()
     })
 
-    it('passes correct teamIndex to touch handlers', () => {
+    it('passes correct teamIndex to the touch start handler', () => {
       render(
         <TeamsPlayerList
           team={mockTeam}
@@ -563,13 +537,15 @@ describe('TeamsPlayerList Component', () => {
 
       const firstPlayer = screen.getByText('Alice Smith')
 
-      fireEvent.touchMove(firstPlayer, {
+      fireEvent.touchStart(firstPlayer, {
         touches: [{ clientX: 150, clientY: 150 }],
       })
 
-      expect(mockHandlers.handleTouchMove).toHaveBeenCalledWith(
+      expect(mockHandlers.handleTouchStart).toHaveBeenCalledWith(
         expect.any(Object),
-        5
+        5,
+        0,
+        '2' // Alice Smith's ID
       )
     })
   })
@@ -607,6 +583,45 @@ describe('TeamsPlayerList Component', () => {
 
       const listItems = screen.getAllByRole('listitem')
       expect(listItems).toHaveLength(3)
+    })
+  })
+
+  describe('Uniform Team Box Size', () => {
+    it('pads a smaller team with hidden spacer rows up to minRows', () => {
+      const { container } = render(
+        <TeamsPlayerList
+          team={{ players: [mockPlayer1, mockPlayer2, mockPlayer3] }}
+          teamIndex={0}
+          minRows={5}
+          hoveredPlayer={null}
+          {...mockHandlers}
+        />
+      )
+
+      const spacers = container.querySelectorAll('[data-spacer-row]')
+      expect(spacers).toHaveLength(2)
+      spacers.forEach((spacer) => {
+        expect(spacer).toHaveAttribute('aria-hidden', 'true')
+        expect(spacer).toHaveClass('invisible')
+        expect(spacer).not.toHaveAttribute('draggable')
+      })
+
+      // Spacer rows are hidden from assistive tech: only players are listed
+      expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    })
+
+    it('adds no spacer rows when the team is the largest', () => {
+      const { container } = render(
+        <TeamsPlayerList
+          team={{ players: [mockPlayer1, mockPlayer2, mockPlayer3] }}
+          teamIndex={0}
+          minRows={3}
+          hoveredPlayer={null}
+          {...mockHandlers}
+        />
+      )
+
+      expect(container.querySelectorAll('[data-spacer-row]')).toHaveLength(0)
     })
   })
 })

@@ -129,8 +129,6 @@ jest.mock('../../src/app/components/ui/Teams/TeamsPlayerList', () => {
     handleDragStart,
     handleDragEnd,
     handleTouchStart,
-    handleTouchMove,
-    handleTouchEnd,
     hoveredPlayer,
     handleMouseEnter,
     handleMouseLeave,
@@ -797,10 +795,44 @@ describe('Teams Component', () => {
         />
       )
 
-      // Verify print classes are present on the grid container
+      // Printed pages are plain blocks (Safari ignores page breaks in grid/flex)
       const gridContainer = container.querySelector('.grid')
-      expect(gridContainer).toHaveClass('print:grid-cols-2')
-      expect(gridContainer).toHaveClass('print:gap-1')
+      expect(gridContainer).toHaveClass('print:block')
+
+      // A page's rows of cards may split between pages. With the default
+      // orphans/widows of 2 a two-row page can't split, so it jumps to the
+      // next page whole and the first page prints with only the title
+      expect(gridContainer).toHaveClass('print:[orphans:1]')
+      expect(gridContainer).toHaveClass('print:[widows:1]')
+
+      // Printed cards sit two per row and are never split across pages
+      const card = container.querySelector('[data-team-drop-zone]')
+      expect(card).toHaveClass('print:inline-block')
+      expect(card).toHaveClass('print:w-[calc(50%-2px)]')
+      expect(card).toHaveClass('print:break-inside-avoid')
+    })
+
+    it('starts each later group of teams on a new printed page', () => {
+      const balancedTeams = Array.from({ length: 6 }, (_, i) =>
+        createTeamWithStats([{ ...mockPlayer1, _id: `p${i}` }])
+      )
+
+      const { container } = render(
+        <Teams
+          balancedTeams={balancedTeams}
+          setBalancedTeams={jest.fn()}
+          totalPlayers={6}
+          selectedGameInfo={null}
+        />
+      )
+
+      // 6 small teams print 4 on page 1 and 2 on page 2
+      const pages = container.querySelectorAll('.grid')
+      expect(pages).toHaveLength(2)
+      expect(pages[0]).not.toHaveClass('print:break-before-page')
+      expect(pages[1]).toHaveClass('print:break-before-page')
+      expect(pages[0].querySelectorAll('[data-team-drop-zone]')).toHaveLength(4)
+      expect(pages[1].querySelectorAll('[data-team-drop-zone]')).toHaveLength(2)
     })
   })
 
@@ -969,6 +1001,42 @@ describe('Teams Component', () => {
       expect(teamContainers[0]).toHaveClass('bg-red-200')
       expect(teamContainers[1]).toHaveClass('border-gray-800')
       expect(teamContainers[1]).toHaveClass('bg-gray-200')
+    })
+
+    it('marks black and white teams so they print with different borders', () => {
+      const balancedTeams = [
+        createTeamWithStats([mockPlayer1]),
+        createTeamWithStats([mockPlayer2]),
+        createTeamWithStats([mockPlayer3]),
+      ]
+
+      const { container } = render(
+        <Teams
+          balancedTeams={balancedTeams}
+          setBalancedTeams={jest.fn()}
+          totalPlayers={3}
+          selectedGameInfo={null}
+        />
+      )
+
+      const teamContainers = container.querySelectorAll('[data-team-drop-zone]')
+
+      // Default colours for 3 teams: red, black and white
+      expect(teamContainers[0]).not.toHaveClass('team-black')
+      expect(teamContainers[0]).not.toHaveClass('team-white')
+      expect(teamContainers[1]).toHaveClass('team-black')
+      expect(teamContainers[2]).toHaveClass('team-white')
+
+      // Each team sets the colour its heading text is filled with
+      expect(teamContainers[0]).toHaveClass(
+        '[--team-colour:theme(colors.loonsRed)]'
+      )
+      expect(teamContainers[1]).toHaveClass(
+        '[--team-colour:theme(colors.black)]'
+      )
+      expect(teamContainers[2]).toHaveClass(
+        '[--team-colour:theme(colors.white)]'
+      )
     })
 
     it('passes custom colour props to TeamHeader component', () => {
