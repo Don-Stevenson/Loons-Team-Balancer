@@ -1,12 +1,20 @@
 import React from 'react'
+import { getSectionId } from './AlphabetNav'
+import { getInitial } from '../../../utils/playerInitials'
 
-const PlayerListToggleIsPlaying = ({ players, onTogglePlayingThisWeek }) => {
+// idPrefix: prefix for the section ids, so an AlphabetNav with the same prefix
+// can link to each letter
+const PlayerListToggleIsPlaying = ({
+  players,
+  onTogglePlayingThisWeek,
+  idPrefix = 'player-list',
+}) => {
   const sortedPlayers = [...players].sort((a, b) =>
     a.name.localeCompare(b.name)
   )
 
   const playersByInitial = sortedPlayers.reduce((acc, player) => {
-    const initial = player.name.charAt(0).toUpperCase()
+    const initial = getInitial(player.name)
     if (!acc[initial]) {
       acc[initial] = []
     }
@@ -19,10 +27,13 @@ const PlayerListToggleIsPlaying = ({ players, onTogglePlayingThisWeek }) => {
   return (
     <div className="flex flex-col gap-4">
       {sortedInitials.map((initial) => (
-        <div key={initial} className="flex flex-col gap-1 print:hidden">
-          <div className="px-2 text-2xl font-bold text-slate-700">
-            {initial}
-          </div>
+        <div
+          key={initial}
+          id={getSectionId(idPrefix, initial)}
+          tabIndex={-1}
+          className="flex flex-col gap-1 focus:outline-none print:hidden"
+        >
+          <h3 className="px-2 text-2xl font-bold text-slate-700">{initial}</h3>
           <ul className="grid w-full grid-cols-[repeat(auto-fill,_minmax(15rem,_1fr))] gap-4 p-2 xl:grid-cols-[repeat(auto-fill,_minmax(16rem,_max-content))]">
             {playersByInitial[initial].map((player) => (
               <button
