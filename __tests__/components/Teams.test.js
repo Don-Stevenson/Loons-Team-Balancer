@@ -129,8 +129,6 @@ jest.mock('../../src/app/components/ui/Teams/TeamsPlayerList', () => {
     handleDragStart,
     handleDragEnd,
     handleTouchStart,
-    handleTouchMove,
-    handleTouchEnd,
     hoveredPlayer,
     handleMouseEnter,
     handleMouseLeave,

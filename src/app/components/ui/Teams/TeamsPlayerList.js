@@ -13,8 +13,7 @@ const TeamsPlayerList = ({
   handleDragStart,
   handleDragEnd,
   handleTouchStart,
-  handleTouchMove,
-  handleTouchEnd,
+  nativeDragEnabled = true,
   hoveredPlayer,
   handleMouseEnter,
   handleMouseLeave,
@@ -29,7 +28,7 @@ const TeamsPlayerList = ({
         .map((player, playerIndex) => (
           <li
             key={`${player.name}-${playerIndex}`}
-            draggable="true"
+            draggable={nativeDragEnabled ? 'true' : 'false'}
             onDragStart={(e) =>
               handleDragStart(e, teamIndex, playerIndex, player._id)
             }
@@ -37,8 +36,6 @@ const TeamsPlayerList = ({
             onTouchStart={(e) =>
               handleTouchStart(e, teamIndex, playerIndex, player._id)
             }
-            onTouchMove={(e) => handleTouchMove(e, teamIndex)}
-            onTouchEnd={(e) => handleTouchEnd(e, teamIndex)}
             onContextMenu={(e) => e.preventDefault()}
             onMouseEnter={() => handleMouseEnter(player)}
             onMouseLeave={handleMouseLeave}

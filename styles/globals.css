@@ -22,6 +22,7 @@ body {
 
 /* Mobile drag and drop ghost element styles */
 #touch-drag-ghost {
+  background-color: #fff;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
   border-radius: 0.375rem;
   cursor: grabbing;
