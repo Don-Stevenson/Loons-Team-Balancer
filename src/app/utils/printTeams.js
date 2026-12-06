@@ -61,6 +61,55 @@ const escapeHtml = (text) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
   )
 
+// Characters a file name can't hold on at least one of Mac, Windows or Linux
+const FILE_NAME_UNSAFE = /[\\/:*?"<>|]+/g
+
+const pad = (n) => String(n).padStart(2, '0')
+
+/**
+ * The name a printout is saved under (the browser adds .pdf): the game picked
+ * in the upcoming games dropdown, or "Teams" if none is, and today's date,
+ * e.g. "Winter Saturday Strollers - 2026-12-06".
+ * @param {string} [gameTitle]
+ * @param {Date} [date]
+ */
+export const getPrintFileName = (gameTitle, date = new Date()) => {
+  const name =
+    String(gameTitle ?? '')
+      .replace(FILE_NAME_UNSAFE, '-')
+      .replace(/\s+/g, ' ')
+      .trim() || 'Teams'
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate()
+  )}`
+  return `${name} - ${day}`
+}
+
+// The tab's own title while a print has borrowed it, otherwise null
+let titleBeforePrint = null
+
+/** Give the tab back the title it had before a print borrowed it */
+export const restorePageTitle = () => {
+  if (titleBeforePrint === null) return
+  document.title = titleBeforePrint
+  titleBeforePrint = null
+}
+
+/**
+ * Show `title` as the tab's title until `win` has finished printing. Chrome's
+ * Save as PDF names the file after the tab's title, even when the page being
+ * printed is a frame with a title of its own.
+ * @param {string} title
+ * @param {Window} [win] the window being printed
+ */
+export const setTitleUntilPrinted = (title, win = window) => {
+  // A print whose afterprint never came still has the tab's title stored
+  restorePageTitle()
+  titleBeforePrint = document.title
+  document.title = title
+  win.addEventListener('afterprint', restorePageTitle, { once: true })
+}
+
 const waitForStylesheets = (doc) =>
   Promise.all(
     Array.from(doc.querySelectorAll('link[rel="stylesheet"]')).map(
@@ -77,12 +126,16 @@ const waitForStylesheets = (doc) =>
 /**
  * Print the teams in `source` (the element holding them on screen).
  * @param {HTMLElement} source
+ * @param {object} [options]
+ * @param {string} [options.title] the printout's title, which a saved PDF is
+ *   named after. Defaults to the page's title.
  * @returns {Promise<void>} resolves once the print dialog has been opened
  */
-export const printTeams = async (source) => {
+export const printTeams = async (source, { title = document.title } = {}) => {
   // Only one print page at a time. The previous one is kept until now rather
   // than removed when print() returns, because some browsers return from
   // print() before they have finished drawing the page.
+  restorePageTitle()
   document.getElementById(PRINT_FRAME_ID)?.remove()
 
   const frame = document.createElement('iframe')
@@ -106,7 +159,7 @@ export const printTeams = async (source) => {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>${escapeHtml(document.title)}</title>
+<title>${escapeHtml(title)}</title>
 ${getStylesheetTags()}
 </head>
 <body>
@@ -118,8 +171,15 @@ ${getStylesheetTags()}
   await waitForStylesheets(doc)
   await doc.fonts?.ready
 
-  frame.contentWindow.focus()
-  frame.contentWindow.print()
+  const printWindow = frame.contentWindow
+  setTitleUntilPrinted(title, printWindow)
+  try {
+    printWindow.focus()
+    printWindow.print()
+  } catch (printError) {
+    restorePageTitle()
+    throw printError
+  }
 }
 
 /** True for Cmd+P (Mac) or Ctrl+P (Windows, Linux) */
