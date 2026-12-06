@@ -7,20 +7,45 @@ import GameMeetDate, { todaysDate } from '../GamesSelector/GameMeetDate'
 import { getTeamName } from '../../../utils/getTeamName'
 import { parseCustomColours } from '../../../utils/parseCustomColours'
 import CustomizeTeamColours from './CustomizeTeamColours'
+import { useTouchDrag, useCoarsePointer } from '../../../hooks/useTouchDrag'
 
-// Custom hook for drag and drop functionality (supports both mouse and touch)
+// Custom hook for drag and drop. A mouse uses the browser's built-in HTML5
+// drag and drop; a finger uses useTouchDrag.
 const useDragAndDrop = (balancedTeams, setBalancedTeams) => {
   const [draggedPlayer, setDraggedPlayer] = useState(null)
-  const [touchState, setTouchState] = useState({
-    isDragging: false,
-    startY: 0,
-    startX: 0,
-    currentElement: null,
-    ghostElement: null,
-  })
-  const autoScrollIntervalRef = useRef(null)
+
+  const movePlayer = (sourceTeamIndex, playerIndex, destTeamIndex) => {
+    if (sourceTeamIndex === destTeamIndex) return
+
+    // Create a copy of teams to work with
+    const newBalancedTeams = Array.from(balancedTeams)
+
+    const movedPlayer = newBalancedTeams[sourceTeamIndex].players[playerIndex]
+
+    newBalancedTeams[sourceTeamIndex].players.splice(playerIndex, 1)
+
+    newBalancedTeams[destTeamIndex].players.push(movedPlayer)
+
+    newBalancedTeams[sourceTeamIndex] = calculateTeamStats(
+      newBalancedTeams[sourceTeamIndex]
+    )
+    newBalancedTeams[destTeamIndex] = calculateTeamStats(
+      newBalancedTeams[destTeamIndex]
+    )
+
+    setBalancedTeams(newBalancedTeams)
+  }
+
+  const { handleTouchStart, isTouching } = useTouchDrag(movePlayer)
 
   const handleDragStart = (e, teamIndex, playerIndex, playerId) => {
+    // A finger is handled by the touch drag. If the browser also started a
+    // native drag from the same long press, the two would fight over it.
+    if (isTouching()) {
+      e.preventDefault()
+      return
+    }
+
     // Store the dragged player info
     setDraggedPlayer({ teamIndex, playerIndex, playerId })
 
@@ -61,266 +86,7 @@ const useDragAndDrop = (balancedTeams, setBalancedTeams) => {
 
     const { teamIndex: sourceTeamIndex, playerIndex } = draggedPlayer
 
-    if (sourceTeamIndex === destTeamIndex) return
-
-    // Create a copy of teams to work with
-    const newBalancedTeams = Array.from(balancedTeams)
-
-    const movedPlayer = newBalancedTeams[sourceTeamIndex].players[playerIndex]
-
-    newBalancedTeams[sourceTeamIndex].players.splice(playerIndex, 1)
-
-    newBalancedTeams[destTeamIndex].players.push(movedPlayer)
-
-    newBalancedTeams[sourceTeamIndex] = calculateTeamStats(
-      newBalancedTeams[sourceTeamIndex]
-    )
-    newBalancedTeams[destTeamIndex] = calculateTeamStats(
-      newBalancedTeams[destTeamIndex]
-    )
-
-    setBalancedTeams(newBalancedTeams)
-  }
-
-  // Touch event handlers for mobile
-  const handleTouchStart = (e, teamIndex, playerIndex, playerId) => {
-    const touch = e.touches[0]
-    const element = e.currentTarget
-
-    // Only start drag if it's a long press (will be handled in touchmove)
-    // Store initial position to detect if it's a scroll or drag
-    setTouchState({
-      isDragging: false,
-      startY: touch.clientY,
-      startX: touch.clientX,
-      currentElement: element,
-      ghostElement: null,
-      teamIndex,
-      playerIndex,
-      playerId,
-    })
-
-    // Store the dragged player info
-    setDraggedPlayer({ teamIndex, playerIndex, playerId })
-  }
-
-  const handleTouchMove = (e, teamIndex) => {
-    // Don't interfere if we don't have touch state initialized
-    if (!touchState.currentElement || touchState.startY === 0) {
-      return
-    }
-
-    const touch = e.touches[0]
-    if (!touch) return
-
-    // Calculate movement distance
-    const deltaY = Math.abs(touch.clientY - touchState.startY)
-    const deltaX = Math.abs(touch.clientX - touchState.startX)
-
-    // If moved more than 10px, determine if it's a drag or scroll
-    if (!touchState.isDragging && (deltaY > 10 || deltaX > 10)) {
-      // If horizontal movement is dominant (30% more horizontal than vertical), it's a drag
-      if (deltaX > deltaY * 1.3) {
-        e.preventDefault() // Prevent scrolling only when dragging
-
-        // Create ghost element
-        const ghostElement = touchState.currentElement.cloneNode(true)
-        ghostElement.id = 'touch-drag-ghost'
-        ghostElement.style.position = 'fixed'
-        ghostElement.style.zIndex = '9999'
-        ghostElement.style.pointerEvents = 'none'
-        ghostElement.style.opacity = '0.8'
-        ghostElement.style.transform = 'scale(1.05)'
-        ghostElement.style.transition = 'none'
-        ghostElement.style.width = `${touchState.currentElement.offsetWidth}px`
-        ghostElement.style.left = `${
-          touch.clientX - touchState.currentElement.offsetWidth / 2
-        }px`
-        ghostElement.style.top = `${
-          touch.clientY - touchState.currentElement.offsetHeight / 2
-        }px`
-        document.body.appendChild(ghostElement)
-
-        setTouchState((prev) => ({ ...prev, isDragging: true, ghostElement }))
-
-        // Add visual feedback to original element
-        if (touchState.currentElement) {
-          touchState.currentElement.classList.add('opacity-30')
-          touchState.currentElement.classList.add('border-indigo-500')
-        }
-      } else if (deltaY > 20) {
-        // Clear vertical movement - only cancel if significant vertical scroll detected
-        // Clear auto-scroll interval if it exists
-        if (autoScrollIntervalRef.current) {
-          clearInterval(autoScrollIntervalRef.current)
-          autoScrollIntervalRef.current = null
-        }
-        setTouchState({
-          isDragging: false,
-          startY: 0,
-          startX: 0,
-          currentElement: null,
-          ghostElement: null,
-        })
-        setDraggedPlayer(null)
-        return
-      }
-    }
-
-    // Continue dragging
-    if (touchState.isDragging) {
-      e.preventDefault() // Prevent scrolling while dragging
-
-      // Update ghost element position
-      if (touchState.ghostElement) {
-        touchState.ghostElement.style.left = `${
-          touch.clientX - touchState.ghostElement.offsetWidth / 2
-        }px`
-        touchState.ghostElement.style.top = `${
-          touch.clientY - touchState.ghostElement.offsetHeight / 2
-        }px`
-      }
-
-      // Auto-scroll logic: scroll the page when near edges
-      const scrollThreshold = 80 // pixels from edge to trigger scroll
-      const scrollSpeed = 8 // pixels per frame
-      const viewportHeight = window.innerHeight
-
-      // Clear any existing auto-scroll interval
-      if (autoScrollIntervalRef.current) {
-        clearInterval(autoScrollIntervalRef.current)
-        autoScrollIntervalRef.current = null
-      }
-
-      // Check if touch is near top or bottom edge
-      if (touch.clientY < scrollThreshold) {
-        // Near top - scroll up
-        autoScrollIntervalRef.current = setInterval(() => {
-          window.scrollBy(0, -scrollSpeed)
-        }, 16) // ~60fps
-      } else if (touch.clientY > viewportHeight - scrollThreshold) {
-        // Near bottom - scroll down
-        autoScrollIntervalRef.current = setInterval(() => {
-          window.scrollBy(0, scrollSpeed)
-        }, 16) // ~60fps
-      }
-
-      // Find the team container under the touch point
-      const elementAtPoint = document.elementFromPoint(
-        touch.clientX,
-        touch.clientY
-      )
-      const teamContainer = elementAtPoint?.closest('[data-team-drop-zone]')
-
-      // Remove highlight from all team containers
-      document.querySelectorAll('[data-team-drop-zone]').forEach((el) => {
-        el.classList.remove('drag-over-highlight')
-      })
-
-      // Add highlight to the current team container
-      if (teamContainer) {
-        teamContainer.classList.add('drag-over-highlight')
-      }
-    }
-  }
-
-  const handleTouchEnd = (e, currentTeamIndex) => {
-    // Clear auto-scroll interval
-    if (autoScrollIntervalRef.current) {
-      clearInterval(autoScrollIntervalRef.current)
-      autoScrollIntervalRef.current = null
-    }
-
-    // Clean up visual feedback if exists
-    if (touchState.currentElement) {
-      touchState.currentElement.classList.remove('opacity-30')
-      touchState.currentElement.classList.remove('opacity-50')
-      touchState.currentElement.classList.remove('border-indigo-500')
-    }
-
-    // Remove ghost element
-    if (touchState.ghostElement) {
-      touchState.ghostElement.remove()
-    }
-
-    // Remove highlight from all team containers
-    document.querySelectorAll('[data-team-drop-zone]').forEach((el) => {
-      el.classList.remove('drag-over-highlight')
-    })
-
-    if (!touchState.isDragging) {
-      // It was just a tap, not a drag
-      setDraggedPlayer(null)
-      setTouchState({
-        isDragging: false,
-        startY: 0,
-        startX: 0,
-        currentElement: null,
-        ghostElement: null,
-      })
-      return
-    }
-
-    // Get the last touch position
-    const touch = e.changedTouches[0]
-    if (!touch) {
-      // Reset state if no touch data
-      setDraggedPlayer(null)
-      setTouchState({
-        isDragging: false,
-        startY: 0,
-        startX: 0,
-        currentElement: null,
-        ghostElement: null,
-      })
-      return
-    }
-
-    // Find the team container under the touch point
-    const elementAtPoint = document.elementFromPoint(
-      touch.clientX,
-      touch.clientY
-    )
-    const teamContainer = elementAtPoint?.closest('[data-team-drop-zone]')
-
-    if (teamContainer && draggedPlayer) {
-      const destTeamIndex = parseInt(
-        teamContainer.getAttribute('data-team-index'),
-        10
-      )
-      const sourceTeamIndex = draggedPlayer.teamIndex
-      const playerIndex = draggedPlayer.playerIndex
-
-      if (sourceTeamIndex !== destTeamIndex) {
-        // Create a copy of teams to work with
-        const newBalancedTeams = Array.from(balancedTeams)
-
-        const movedPlayer =
-          newBalancedTeams[sourceTeamIndex].players[playerIndex]
-
-        newBalancedTeams[sourceTeamIndex].players.splice(playerIndex, 1)
-
-        newBalancedTeams[destTeamIndex].players.push(movedPlayer)
-
-        newBalancedTeams[sourceTeamIndex] = calculateTeamStats(
-          newBalancedTeams[sourceTeamIndex]
-        )
-        newBalancedTeams[destTeamIndex] = calculateTeamStats(
-          newBalancedTeams[destTeamIndex]
-        )
-
-        setBalancedTeams(newBalancedTeams)
-      }
-    }
-
-    setDraggedPlayer(null)
-    setTouchState({
-      isDragging: false,
-      startY: 0,
-      startX: 0,
-      currentElement: null,
-      ghostElement: null,
-    })
+    movePlayer(sourceTeamIndex, playerIndex, destTeamIndex)
   }
 
   return {
@@ -331,8 +97,6 @@ const useDragAndDrop = (balancedTeams, setBalancedTeams) => {
     handleDragLeave,
     handleDrop,
     handleTouchStart,
-    handleTouchMove,
-    handleTouchEnd,
   }
 }
 
@@ -382,9 +146,11 @@ const Teams = ({
     handleDragLeave,
     handleDrop,
     handleTouchStart,
-    handleTouchMove,
-    handleTouchEnd,
   } = useDragAndDrop(balancedTeams, setBalancedTeams)
+
+  // A finger can't use the browser's native drag, so the rows only offer it
+  // to a mouse; see useTouchDrag
+  const nativeDragEnabled = !useCoarsePointer()
 
   // Handle input changes
   const handleColourInputChange = (e) => {
@@ -530,8 +296,7 @@ const Teams = ({
                   handleDragStart={handleDragStart}
                   handleDragEnd={handleDragEnd}
                   handleTouchStart={handleTouchStart}
-                  handleTouchMove={handleTouchMove}
-                  handleTouchEnd={handleTouchEnd}
+                  nativeDragEnabled={nativeDragEnabled}
                   hoveredPlayer={hoveredPlayer}
                   handleMouseEnter={handleMouseEnter}
                   handleMouseLeave={handleMouseLeave}
