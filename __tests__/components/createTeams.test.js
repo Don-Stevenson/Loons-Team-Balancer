@@ -315,6 +315,43 @@ describe('CreateTeams Component', () => {
     expect(screen.queryByTestId('player-list')).not.toBeInTheDocument()
   })
 
+  it('prints a message instead of a blank page when there are no teams', async () => {
+    usePlayers.mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+
+    await act(async () => {
+      render(<CreateTeams />)
+    })
+
+    // Hidden on screen, shown only when printing
+    const message = screen.getByText(
+      'No teams to print yet. Create teams, then print.'
+    )
+    expect(message).toHaveClass('hidden')
+    expect(message).toHaveClass('print:block')
+  })
+
+  it('hides the team generator block when printing so it leaves no gap', async () => {
+    usePlayers.mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+
+    await act(async () => {
+      render(<CreateTeams />)
+    })
+
+    // Its margins would otherwise push the printed teams down the page
+    const generator = screen.getByLabelText('Number of Teams').closest('.mt-10')
+    expect(generator).toHaveClass('print:hidden')
+  })
+
   it('loads and displays players after initial load', async () => {
     await act(async () => {
       render(<CreateTeams />)

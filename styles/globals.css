@@ -39,3 +39,49 @@ body {
   border-color: #3b82f6 !important;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3) !important;
 }
+
+/*
+ * Team name headings (screen and print): capitals, filled with the team's
+ * colour, with a black outline so light colours like white, yellow and pink
+ * stay readable. --team-colour is set by each team's colour classes in
+ * Teams.js and parseCustomColours.js.
+ */
+.team-heading {
+  color: var(--team-colour, #000);
+  -webkit-text-stroke: 0.07em #212121;
+  /* Draw the stroke under the fill: only the outer edge shows, and
+     overlapping letter shapes don't leave lines inside the letters */
+  paint-order: stroke fill;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  /* Capitals keep their shape with a bold outline at this size; lowercase
+     letters like "e" and "a" close up */
+  text-transform: uppercase;
+  /* Print the fill colour as-is: without this, Chrome darkens light text
+     when "Background graphics" is off, which would fill in the white team */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/*
+ * Print: black and white teams.
+ * On paper both come out as a dark border on a white page, so tell them apart
+ * by shape instead of colour (works on black-and-white printers too):
+ *   black team = solid black border (and solid black heading)
+ *   white team = double "outline" border (and hollow heading)
+ * Only the colour and style change: every team's border keeps the same width.
+ * The team-black / team-white classes come from the team colour classes in
+ * Teams.js and parseCustomColours.js.
+ */
+@media print {
+  .team-black {
+    /* Same width as every other team's border, just pure black */
+    border-color: #000;
+  }
+
+  .team-white {
+    /* Same width as every other team's border, drawn as two thin lines */
+    border-style: double;
+    border-color: #000;
+  }
+}

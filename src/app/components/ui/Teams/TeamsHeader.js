@@ -9,7 +9,7 @@ const TeamHeader = ({
 }) => {
   return (
     <>
-      <h3 className="text-center text-xl font-semibold text-black print:mb-[2px] print:text-lg">
+      <h3 className="team-heading text-center text-xl print:mb-[2px] print:text-lg">
         {getTeamName(
           index,
           balancedTeams,
