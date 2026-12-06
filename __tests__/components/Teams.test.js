@@ -87,6 +87,12 @@ jest.mock('../../src/app/utils/parseCustomColours', () => ({
   }),
 }))
 
+// Printing opens the browser's print dialog, so only check what is printed
+jest.mock('../../src/app/utils/printTeams', () => ({
+  ...jest.requireActual('../../src/app/utils/printTeams'),
+  printTeams: jest.fn(() => Promise.resolve()),
+}))
+
 // Mock the child components
 jest.mock('../../src/app/components/ui/Teams/TeamsHeader', () => {
   return function MockTeamHeader({
@@ -833,6 +839,105 @@ describe('Teams Component', () => {
       expect(pages[1]).toHaveClass('print:break-before-page')
       expect(pages[0].querySelectorAll('[data-team-drop-zone]')).toHaveLength(4)
       expect(pages[1].querySelectorAll('[data-team-drop-zone]')).toHaveLength(2)
+    })
+  })
+
+  describe('Printing', () => {
+    const { printTeams } = jest.requireMock('../../src/app/utils/printTeams')
+
+    const renderTeams = () =>
+      render(
+        <Teams
+          balancedTeams={[
+            createTeamWithStats([mockPlayer1]),
+            createTeamWithStats([mockPlayer2]),
+          ]}
+          setBalancedTeams={jest.fn()}
+          totalPlayers={2}
+          selectedGameInfo={{ title: 'Test Game', meetdate: '2024-03-20' }}
+        />
+      )
+
+    beforeEach(() => {
+      printTeams.mockClear()
+      printTeams.mockImplementation(() => Promise.resolve())
+    })
+
+    it('prints the title and every team box with the Print Teams button', () => {
+      renderTeams()
+
+      fireEvent.click(screen.getByTestId('print-teams-button'))
+
+      expect(printTeams).toHaveBeenCalledTimes(1)
+      const printed = printTeams.mock.calls[0][0]
+      expect(printed).toHaveTextContent('Test Game')
+      expect(printed.querySelectorAll('[data-team-drop-zone]')).toHaveLength(2)
+    })
+
+    it('hides the Print Teams button on paper', () => {
+      renderTeams()
+
+      expect(
+        screen.getByTestId('print-teams-button').closest('.print\\:hidden')
+      ).not.toBeNull()
+    })
+
+    it.each([
+      ['Cmd+P', { metaKey: true }],
+      ['Ctrl+P', { ctrlKey: true }],
+    ])('prints the same way on %s', (_, modifier) => {
+      renderTeams()
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'p',
+        cancelable: true,
+        ...modifier,
+      })
+      window.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(printTeams).toHaveBeenCalledTimes(1)
+      expect(
+        printTeams.mock.calls[0][0].querySelectorAll('[data-team-drop-zone]')
+      ).toHaveLength(2)
+    })
+
+    it('leaves other keys alone', () => {
+      renderTeams()
+
+      const event = new KeyboardEvent('keydown', { key: 'p', cancelable: true })
+      window.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(printTeams).not.toHaveBeenCalled()
+    })
+
+    it('stops handling Cmd+P once the teams are gone', () => {
+      const { unmount } = renderTeams()
+      unmount()
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'p',
+        metaKey: true,
+        cancelable: true,
+      })
+      window.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(printTeams).not.toHaveBeenCalled()
+    })
+
+    it('falls back to printing the app page if the print page fails', async () => {
+      const printSpy = jest.spyOn(window, 'print').mockImplementation(() => {})
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+      printTeams.mockImplementation(() => Promise.reject(new Error('boom')))
+      renderTeams()
+
+      fireEvent.click(screen.getByTestId('print-teams-button'))
+
+      await waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1))
+      printSpy.mockRestore()
+      errorSpy.mockRestore()
     })
   })
 

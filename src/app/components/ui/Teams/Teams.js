@@ -8,6 +8,8 @@ import { getTeamName } from '../../../utils/getTeamName'
 import { parseCustomColours } from '../../../utils/parseCustomColours'
 import CustomizeTeamColours from './CustomizeTeamColours'
 import { useTouchDrag, useCoarsePointer } from '../../../hooks/useTouchDrag'
+import { printTeams, isPrintShortcut } from '../../../utils/printTeams'
+import { Button } from '../Button/Button'
 
 // Custom hook for drag and drop. A mouse uses the browser's built-in HTML5
 // drag and drop; a finger uses useTouchDrag.
@@ -116,6 +118,33 @@ const Teams = ({
     setOverrideDate(null)
   }, [selectedGameInfo?._id])
 
+  // Everything that prints: the title, the date and the team boxes
+  const printAreaRef = useRef(null)
+
+  // Print the teams as they are on screen right now, from a page of their
+  // own (see printTeams). If that fails, print the app page as before.
+  const handlePrint = () => {
+    if (!printAreaRef.current) return
+    printTeams(printAreaRef.current).catch((printError) => {
+      console.error('Printing the teams page failed:', printError)
+      window.print()
+    })
+  }
+
+  // Cmd+P / Ctrl+P prints the same way as the Print Teams button. (The
+  // browser's File > Print menu can't be redirected; it prints the app page.)
+  const handlePrintRef = useRef(handlePrint)
+  handlePrintRef.current = handlePrint
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (!isPrintShortcut(event)) return
+      event.preventDefault()
+      handlePrintRef.current()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
   const handleMouseEnter = (player) => {
     // Clear any existing timeout
     if (hoverTimeoutRef.current) {
@@ -201,8 +230,10 @@ const Teams = ({
     teamGroups.push(balancedTeams.slice(startIdx, endIdx))
   }
 
+  // The wrapper is a flex column with the same gap as the CreateTeams column
+  // around it, so wrapping these in one element changes nothing on screen
   return (
-    <>
+    <div ref={printAreaRef} className="flex flex-col gap-4 print:block">
       {/* Game name for print - only visible when printing */}
       {selectedGameInfo ? (
         <div className="mb-6 text-center print:block">
@@ -212,9 +243,7 @@ const Teams = ({
         </div>
       ) : (
         <div className="mb-6 text-center print:block">
-          <h2 className="text-2xl font-bold text-black">
-            {`Teams - ${todaysDate}`}
-          </h2>
+          <h2 className="text-2xl font-bold text-black">{`Teams`}</h2>
         </div>
       )}
 
@@ -230,6 +259,15 @@ const Teams = ({
         parsedCustomColours={parsedCustomColours}
         balancedTeams={balancedTeams}
       />
+
+      <div className="flex justify-center print:hidden">
+        <Button
+          variant="primary"
+          text="Print Teams"
+          onClick={handlePrint}
+          testId="print-teams-button"
+        />
+      </div>
 
       <div className="mb-4 flex flex-wrap justify-center text-center text-xl sm:text-start print:hidden">
         Total Number of People Playing: {totalPlayers}
@@ -306,7 +344,7 @@ const Teams = ({
           })}
         </div>
       ))}
-    </>
+    </div>
   )
 }
 
