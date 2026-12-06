@@ -1,4 +1,4 @@
-import { screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import userEvent from '@testing-library/user-event'
 import Players from '../../src/app/players/page'
@@ -324,6 +324,120 @@ describe('Players Page', () => {
 
         expect(mockOnEditPlayer).toHaveBeenCalledWith('2')
       })
+    })
+  })
+
+  describe('Alphabet navigation', () => {
+    const lettersInNav = () =>
+      within(
+        screen.getByRole('navigation', {
+          name: 'Jump to players by first letter',
+        })
+      )
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+
+    it('has a letter only for the first letters the players have', async () => {
+      await act(async () => {
+        renderWithQuery(<Players />)
+      })
+
+      await waitFor(() => {
+        expect(screen.getByText('John Doe')).toBeInTheDocument()
+      })
+
+      expect(lettersInNav()).toEqual(['A', 'J'])
+    })
+
+    it('adds a letter when a player with a new first letter is added', async () => {
+      const newPlayer = {
+        _id: '3',
+        name: 'Xi Chen',
+        gameKnowledgeScore: 5,
+        goalScoringScore: 6,
+        attackScore: 7,
+        midfieldScore: 8,
+        defenseScore: 9,
+        fitnessScore: 10,
+        isPlayingThisWeek: true,
+      }
+      api.post.mockResolvedValueOnce({ data: newPlayer })
+
+      await act(async () => {
+        renderWithQuery(<Players />)
+      })
+      await waitFor(() => {
+        expect(screen.getByText('John Doe')).toBeInTheDocument()
+      })
+      expect(screen.queryByRole('link', { name: 'X' })).not.toBeInTheDocument()
+
+      await act(async () => {
+        fireEvent.click(screen.getByText('Add A New Player'))
+      })
+      await waitFor(() => {
+        expect(screen.getByTestId('add-player-form')).toBeInTheDocument()
+      })
+
+      await act(async () => {
+        fireEvent.change(screen.getByLabelText(/name/i), {
+          target: { value: newPlayer.name },
+        })
+        fireEvent.change(screen.getByLabelText(/game knowledge score/i), {
+          target: { value: '5' },
+        })
+        fireEvent.change(screen.getByLabelText(/goal scoring score/i), {
+          target: { value: '6' },
+        })
+        fireEvent.change(screen.getByLabelText(/attack score/i), {
+          target: { value: '7' },
+        })
+        fireEvent.change(screen.getByLabelText(/midfield score/i), {
+          target: { value: '8' },
+        })
+        fireEvent.change(screen.getByLabelText(/defense score/i), {
+          target: { value: '9' },
+        })
+        fireEvent.change(screen.getByLabelText(/mobility\/stamina/i), {
+          target: { value: '10' },
+        })
+      })
+      await act(async () => {
+        fireEvent.submit(screen.getByTestId('add-player-form'))
+      })
+
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalledWith('Player Added!')
+      })
+      expect(lettersInNav()).toEqual(['A', 'J', 'X'])
+    })
+
+    it('drops a letter when the last player with that first letter is deleted', async () => {
+      api.delete.mockResolvedValueOnce({})
+
+      await act(async () => {
+        renderWithQuery(<Players />)
+      })
+      await waitFor(() => {
+        expect(screen.getByText('Alice Smith')).toBeInTheDocument()
+      })
+      expect(lettersInNav()).toEqual(['A', 'J'])
+
+      // Alice is the only player starting with A, and is listed first
+      await act(async () => {
+        fireEvent.click(screen.getAllByTestId('delete-player')[0])
+      })
+      await waitFor(() => {
+        expect(screen.getByText('Confirm Deletion')).toBeInTheDocument()
+      })
+      const modal = screen.getByText('Confirm Deletion').closest('div')
+      await act(async () => {
+        fireEvent.click(modal.querySelector('.bg-loonsRed'))
+      })
+
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalledWith('Player Deleted!')
+      })
+      expect(lettersInNav()).toEqual(['J'])
     })
   })
 

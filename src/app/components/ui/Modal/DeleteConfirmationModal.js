@@ -11,7 +11,7 @@ const DeleteConfirmationModal = ({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
       <div className="w-[260px] rounded-lg bg-white p-6 sm:w-[350px]">
         <h2 className="mb-4 text-xl font-bold">Confirm Deletion</h2>
         <p>Are you sure you want to delete {playerName}?</p>
