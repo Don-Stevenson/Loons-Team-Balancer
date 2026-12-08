@@ -9,7 +9,7 @@ const TeamHeader = ({
 }) => {
   return (
     <>
-      <h3 className="team-heading text-center text-xl print:mb-[2px] print:text-lg">
+      <h3 className="team-heading text-center text-xl print:mb-[2px] print:text-lg print:leading-tight">
         {getTeamName(
           index,
           balancedTeams,
@@ -21,7 +21,7 @@ const TeamHeader = ({
       <p className="pb-1 text-xxs xs:text-sm print:hidden">
         Team Score: {team.totalScore?.toFixed(2)}
       </p>
-      <p className="text-xxs xs:text-xs print:flex print:items-center print:justify-center">
+      <p className="text-xxs xs:text-xs print:flex print:items-center print:justify-center print:leading-tight">
         No of Players:{' '}
         {team.genderCount.male +
           team.genderCount.female +
