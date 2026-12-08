@@ -22,7 +22,7 @@ const TeamsPlayerList = ({
   const spacerRows = Math.max(0, minRows - team.players.length)
 
   return (
-    <ul className="relative list-disc pl-5 print:mt-1 print:list-none print:pl-4">
+    <ul className="relative list-disc pl-5 print:mt-1 print:list-none print:pl-0">
       {team.players
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((player, playerIndex) => (

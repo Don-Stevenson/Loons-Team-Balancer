@@ -132,6 +132,7 @@ jest.mock('../../src/app/components/ui/Teams/TeamsPlayerList', () => {
   return function MockTeamsPlayerList({
     team,
     teamIndex,
+    minRows,
     handleDragStart,
     handleDragEnd,
     handleTouchStart,
@@ -140,7 +141,7 @@ jest.mock('../../src/app/components/ui/Teams/TeamsPlayerList', () => {
     handleMouseLeave,
   }) {
     return (
-      <ul data-testid={`team-${teamIndex}-players`}>
+      <ul data-testid={`team-${teamIndex}-players`} data-min-rows={minRows}>
         {team.players.map((player, idx) => (
           <li key={idx} data-testid={`team-${teamIndex}-player-${idx}`}>
             {player.name}
@@ -570,63 +571,77 @@ describe('Teams Component', () => {
   })
 
   describe('Team Pagination', () => {
-    it('splits teams with large rosters across pages', () => {
-      // Create teams with more than 12 players each (should trigger 2 teams per page)
-      const largeTeam1 = createTeamWithStats(
-        Array.from({ length: 15 }, (_, i) => ({
-          ...mockPlayer1,
-          _id: `team1-${i}`,
-          name: `Player 1-${i}`,
-        }))
-      )
-      const largeTeam2 = createTeamWithStats(
-        Array.from({ length: 15 }, (_, i) => ({
-          ...mockPlayer2,
-          _id: `team2-${i}`,
-          name: `Player 2-${i}`,
-        }))
-      )
-      const largeTeam3 = createTeamWithStats(
-        Array.from({ length: 15 }, (_, i) => ({
-          ...mockPlayer3,
-          _id: `team3-${i}`,
-          name: `Player 3-${i}`,
-        }))
+    const makeTeams = (sizes) =>
+      sizes.map((size, t) =>
+        createTeamWithStats(
+          Array.from({ length: size }, (_, i) => ({
+            ...mockPlayer1,
+            _id: `team${t}-${i}`,
+            name: `Player ${t}-${i}`,
+          }))
+        )
       )
 
-      const { container } = render(
+    it.each([
+      ['6 teams of 6', [6, 6, 6, 6, 6, 6]],
+      ['8 teams of 1', [1, 1, 1, 1, 1, 1, 1, 1]],
+      ['3 teams of 15', [15, 15, 15]],
+    ])(
+      'lays out %s in one flow, leaving page breaks to the browser',
+      (_, sizes) => {
+        const { container } = render(
+          <Teams
+            balancedTeams={makeTeams(sizes)}
+            setBalancedTeams={jest.fn()}
+            totalPlayers={sizes.reduce((a, b) => a + b, 0)}
+            selectedGameInfo={null}
+          />
+        )
+
+        // No fixed number of teams per page: how many fit depends on the
+        // paper, margins and fonts, which only the print dialog knows
+        const containers = container.querySelectorAll('.grid')
+        expect(containers).toHaveLength(1)
+        expect(
+          containers[0].querySelectorAll('[data-team-drop-zone]')
+        ).toHaveLength(sizes.length)
+        expect(
+          container.querySelector('[class*="break-before"]')
+        ).not.toBeInTheDocument()
+      }
+    )
+
+    it('sizes every team box for the largest team', () => {
+      render(
         <Teams
-          balancedTeams={[largeTeam1, largeTeam2, largeTeam3]}
+          balancedTeams={makeTeams([7, 6, 6, 5])}
           setBalancedTeams={jest.fn()}
-          totalPlayers={45}
+          totalPlayers={24}
           selectedGameInfo={null}
         />
       )
-
-      // Should have multiple page sections
-      const gridContainers = container.querySelectorAll('.grid')
-      expect(gridContainers.length).toBeGreaterThan(1)
+      ;[0, 1, 2, 3].forEach((i) => {
+        expect(screen.getByTestId(`team-${i}-players`)).toHaveAttribute(
+          'data-min-rows',
+          '7'
+        )
+      })
     })
 
-    it('displays 4 teams per page for smaller teams', () => {
-      const smallTeams = Array.from({ length: 8 }, (_, i) =>
-        createTeamWithStats([
-          { ...mockPlayer1, _id: `${i}`, name: `Player ${i}` },
-        ])
-      )
-
+    it('numbers teams in order across the whole list', () => {
       const { container } = render(
         <Teams
-          balancedTeams={smallTeams}
+          balancedTeams={makeTeams([2, 2, 2, 2, 2, 2])}
           setBalancedTeams={jest.fn()}
-          totalPlayers={8}
+          totalPlayers={12}
           selectedGameInfo={null}
         />
       )
 
-      // Should have 2 pages (4 teams per page)
-      const gridContainers = container.querySelectorAll('.grid')
-      expect(gridContainers).toHaveLength(2)
+      const indexes = Array.from(
+        container.querySelectorAll('[data-team-drop-zone]')
+      ).map((zone) => zone.getAttribute('data-team-index'))
+      expect(indexes).toEqual(['0', '1', '2', '3', '4', '5'])
     })
   })
 
@@ -805,40 +820,28 @@ describe('Teams Component', () => {
       const gridContainer = container.querySelector('.grid')
       expect(gridContainer).toHaveClass('print:block')
 
-      // A page's rows of cards may split between pages. With the default
-      // orphans/widows of 2 a two-row page can't split, so it jumps to the
-      // next page whole and the first page prints with only the title
+      // Pages may break between any two rows of cards. With the default
+      // orphans/widows of 2 the browser won't leave one row alone at the
+      // bottom or top of a page, and pushes an extra row to the next page
       expect(gridContainer).toHaveClass('print:[orphans:1]')
       expect(gridContainer).toHaveClass('print:[widows:1]')
 
       // Printed cards sit two per row and are never split across pages
       const card = container.querySelector('[data-team-drop-zone]')
       expect(card).toHaveClass('print:inline-block')
-      expect(card).toHaveClass('print:w-[calc(50%-2px)]')
+      expect(card).toHaveClass('print:w-[calc(50%-4px)]')
+      expect(card).toHaveClass('print:odd:mr-2')
       expect(card).toHaveClass('print:break-inside-avoid')
-    })
 
-    it('starts each later group of teams on a new printed page', () => {
-      const balancedTeams = Array.from({ length: 6 }, (_, i) =>
-        createTeamWithStats([{ ...mockPlayer1, _id: `p${i}` }])
-      )
+      // Padding between the border and the names
+      expect(card).toHaveClass('print:px-3')
+      expect(card).toHaveClass('print:py-2')
 
-      const { container } = render(
-        <Teams
-          balancedTeams={balancedTeams}
-          setBalancedTeams={jest.fn()}
-          totalPlayers={6}
-          selectedGameInfo={null}
-        />
-      )
-
-      // 6 small teams print 4 on page 1 and 2 on page 2
-      const pages = container.querySelectorAll('.grid')
-      expect(pages).toHaveLength(2)
-      expect(pages[0]).not.toHaveClass('print:break-before-page')
-      expect(pages[1]).toHaveClass('print:break-before-page')
-      expect(pages[0].querySelectorAll('[data-team-drop-zone]')).toHaveLength(4)
-      expect(pages[1].querySelectorAll('[data-team-drop-zone]')).toHaveLength(2)
+      // The gap between rows sits above each row but the first, so no gap
+      // is left under the last row on a page to push it to the next page
+      expect(card).toHaveClass('print:mt-2')
+      expect(card).toHaveClass('print:[&:nth-child(-n+2)]:mt-0')
+      expect(card.className).not.toMatch(/print:mb-/)
     })
   })
 
